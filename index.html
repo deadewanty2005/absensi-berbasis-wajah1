@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HadirKu — Absensi Wajah Siswa</title>
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--cyan:#06b6d4;--bg:#f3f6fb;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--green:#15803d;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#172554,#1d4ed8);color:white;padding:24px max(20px,calc((100% - 1100px)/2));}
+header h1{margin:0;font-size:26px}header p{margin:6px 0 0;color:#dbeafe}
+main{max-width:1100px;margin:24px auto;padding:0 16px}.notice{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:12px 14px;border-radius:12px;margin-bottom:18px;font-size:13px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 18px #0f172a08;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 14px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.tab,button{border:0;border-radius:10px;padding:10px 14px;font-weight:650;cursor:pointer}.tab{background:#eaf0ff;color:#1e40af}.tab.active,button.primary{background:var(--blue);color:white}button.secondary{background:#e2e8f0;color:#1e293b}button.danger{background:#fee2e2;color:#991b1b}button:disabled{opacity:.5;cursor:not-allowed}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}input,select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}input:focus{outline:2px solid #bfdbfe;border-color:#60a5fa}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.video-wrap{background:#0f172a;border-radius:12px;overflow:hidden;min-height:230px;display:flex;align-items:center;justify-content:center;position:relative}video{width:100%;display:block;transform:scaleX(-1)}.placeholder{color:#cbd5e1;text-align:center;padding:30px}
+.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f8fafc;border:1px solid var(--line);padding:14px;border-radius:12px}.stat b{font-size:24px;display:block}.stat span{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:700}.table-wrap{overflow:auto}.hidden{display:none!important}.pill{font-size:11px;border-radius:30px;padding:4px 8px;background:#dcfce7;color:#166534}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 20px 30px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}header h1{font-size:22px}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>📸 HadirKu — Absensi Wajah Siswa</h1><p>Presensi kelas lebih praktis, tertib, dan tercatat otomatis.</p></header>
+<main>
+<div class="notice"><b>Catatan penting:</b> Ini versi demonstrasi untuk tugas. Data wajah dan absensi disimpan di browser/perangkat yang digunakan (localStorage), bukan database online bersama. Minta persetujuan siswa/wali sebelum mengambil data wajah. Jangan gunakan sebagai sistem resmi tanpa pengamanan dan persetujuan yang sesuai.</div>
+<div class="tabs">
+<button class="tab active" data-tab="attendance">Absensi</button>
+<button class="tab" data-tab="students">Data Siswa</button>
+<button class="tab" data-tab="report">Rekap Kehadiran</button>
+<button class="tab" data-tab="settings">Pengaturan</button>
+</div>
+<section id="attendance" class="panel">
+<div class="grid">
+<div class="card">
+<h2>Absensi dengan Pengenalan Wajah</h2>
+<div class="video-wrap"><video id="video" autoplay muted playsinline class="hidden"></video><div id="placeholder" class="placeholder">Kamera belum dinyalakan</div></div>
+<div class="row" style="margin-top:12px"><button class="primary" id="startCamera">Nyalakan Kamera</button><button class="secondary" id="stopCamera" disabled>Matikan Kamera</button></div>
+<div class="row"><button class="primary" id="scanBtn" disabled>Kenali & Catat Kehadiran</button></div>
+<div id="cameraStatus" class="status">Memuat model pengenalan wajah…</div>
+<div id="result" class="status"></div>
+</div>
+<div class="card">
+<h2>Ringkasan Hari Ini</h2>
+<div class="stats">
+<div class="stat"><b id="totalStudents">0</b><span>Total siswa</span></div>
+<div class="stat"><b id="presentToday">0</b><span>Hadir hari ini</span></div>
+<div class="stat"><b id="absentToday">0</b><span>Belum hadir</span></div>
+</div>
+<p class="status">Tanggal: <b id="todayLabel"></b></p>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+<h2>Petunjuk</h2>
+<ol style="font-size:13px;line-height:1.7;padding-left:20px;color:#475569"><li>Daftarkan siswa pada menu Data Siswa.</li><li>Izinkan akses kamera pada browser.</li><li>Pastikan wajah terlihat jelas dan pencahayaan cukup.</li><li>Tekan “Kenali & Catat Kehadiran”.</li></ol>
+</div>
+</div>
+</section>
+<section id="students" class="panel hidden">
+<div class="grid">
+<div class="card">
+<h2>Daftarkan Siswa + Data Wajah</h2>
+<label>Nama lengkap</label><input id="studentName" placeholder="Contoh: Siti Aminah">
+<label>NIS / Nomor Induk</label><input id="studentId" placeholder="Contoh: 2026001">
+<label>Kelas</label><input id="studentClass" placeholder="Contoh: X IPA 1">
+<p class="status">Nyalakan kamera terlebih dahulu, lalu posisikan satu wajah di tengah kamera.</p>
+<button class="primary" id="registerFace" disabled>Simpan Data Siswa & Wajah</button>
+<div id="registerStatus" class="status"></div>
+</div>
+<div class="card"><h2>Daftar Siswa</h2><div class="table-wrap"><table><thead><tr><th>Nama</th><th>NIS</th><th>Kelas</th><th>Aksi</th></tr></thead><tbody id="studentRows"></tbody></table></div></div>
+</div>
+</section>
+<section id="report" class="panel hidden">
+<div class="card">
+<div class="row"><h2 style="flex:2">Rekap Kehadiran</h2><button class="secondary" id="exportCsv">Unduh CSV / Excel</button><button class="danger" id="clearAttendance">Hapus Semua Rekap</button></div>
+<label>Filter tanggal</label><input type="date" id="filterDate">
+<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Waktu</th><th>Nama</th><th>NIS</th><th>Kelas</th><th>Status</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
+<p class="status" id="reportCount"></p>
+</div>
+</section>
+<section id="settings" class="panel hidden">
+<div class="card">
+<h2>Pengaturan Aplikasi</h2>
+<label>Nama sekolah</label><input id="schoolName" placeholder="Nama sekolah">
+<label>Nama kelas / rombel</label><input id="className" placeholder="Contoh: X IPA 1">
+<button class="primary" id="saveSettings">Simpan Pengaturan</button>
+<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<h2>Cadangkan Data</h2><p class="status">Ekspor data untuk menyimpan salinan. Impor dapat memulihkan data di browser ini.</p>
+<div class="row"><button class="secondary" id="backupBtn">Ekspor Backup JSON</button><label class="secondary" style="text-align:center;padding:10px;border-radius:10px;cursor:pointer">Impor Backup JSON<input id="restoreFile" type="file" accept=".json,application/json" class="hidden"></label></div>
+<p class="status">PIN demo admin tidak diperlukan. Jangan menyimpan data siswa sungguhan pada komputer umum.</p>
+</div>
+</section>
+</main>
+<footer>HadirKu • Proyek demonstrasi pembelajaran berbasis ICT</footer>
+<script>
+const MODEL_URL='https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+const $=id=>document.getElementById(id);
+const read=(key,def)=>{try{return JSON.parse(localStorage.getItem(key))??def}catch{return def}};
+let students=read('hadirku_students',[]), records=read('hadirku_records',[]), settings=read('hadirku_settings',{school:'',className:''});
+let stream=null, modelsReady=false;
+const today=()=>new Date().toLocaleDateString('en-CA');
+const timeNow=()=>new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function save(){localStorage.setItem('hadirku_students',JSON.stringify(students));localStorage.setItem('hadirku_records',JSON.stringify(records));localStorage.setItem('hadirku_settings',JSON.stringify(settings));}
+function status(el,msg){$(el).textContent=msg}
+function refresh(){
+ $('todayLabel').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+ $('totalStudents').textContent=students.length;
+ const todays=records.filter(r=>r.date===today());
+ $('presentToday').textContent=new Set(todays.map(r=>r.studentId)).size;
+ $('absentToday').textContent=Math.max(0,students.length-new Set(todays.map(r=>r.studentId)).size);
+ $('studentRows').innerHTML=students.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.klass)}</td><td><button class="danger" onclick="deleteStudent('${s.key}')">Hapus</button></td></tr>`).join('')||'<tr><td colspan="4">Belum ada siswa.</td></tr>';
+ renderRecords();
+}
+function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderRecords(){
+ const d=$('filterDate').value||today(), list=records.filter(r=>r.date===d);
+ $('attendanceRows').innerHTML=list.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${r.time}</td><td>${esc(r.name)}</td><td>${esc(r.studentId)}</td><td>${esc(r.klass)}</td><td><span class="pill">${r.status}</span></td></tr>`).join('')||'<tr><td colspan="6">Belum ada data pada tanggal ini.</td></tr>';
+ $('reportCount').textContent=`${list.length} catatan kehadiran pada ${d}.`;
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+ document.querySelectorAll('.panel').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden');
+}));
+$('filterDate').value=today();$('filterDate').addEventListener('change',renderRecords);
+async function loadModels(){
+ try{
+  if(!window.faceapi)throw Error('Library face-api.js belum berhasil dimuat. Periksa koneksi internet.');
+  await Promise.all([
+   faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+   faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+   faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+  ]);
+  modelsReady=true;status('cameraStatus','Model siap. Tekan Nyalakan Kamera untuk mulai.');
+ }catch(e){status('cameraStatus','Gagal memuat model: '+e.message+' Pastikan internet aktif dan muat ulang halaman.')}
+}
+async function startCamera(){
+ try{
+  if(!modelsReady)throw Error('Model wajah belum siap. Tunggu beberapa saat.');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});
+  $('video').srcObject=stream;$('video').classList.remove('hidden');$('placeholder').classList.add('hidden');
+  $('stopCamera').disabled=false;$('scanBtn').disabled=false;$('registerFace').disabled=false;
+  status('cameraStatus','Kamera aktif. Pastikan hanya satu wajah terlihat.');
+ }catch(e){status('cameraStatus','Kamera tidak dapat dibuka: '+e.message+'. Gunakan HTTPS/localhost dan izinkan kamera.')}
+}
+function stopCamera(){
+ if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+ $('video').srcObject=null;$('video').classList.add('hidden');$('placeholder').classList.remove('hidden');
+ $('stopCamera').disabled=true;$('scanBtn').disabled=true;$('registerFace').disabled=true;
+ status('cameraStatus','Kamera dimatikan.');
+}
+async function getFace(){
+ if(!stream)throw Error('Nyalakan kamera terlebih dahulu.');
+ const detections=await faceapi.detectAllFaces($('video'),new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptors();
+ if(detections.length===0)throw Error('Wajah tidak terdeteksi. Hadapkan wajah ke kamera dan tambah pencahayaan.');
+ if(detections.length>1)throw Error('Terdeteksi lebih dari satu wajah. Pastikan hanya satu orang di depan kamera.');
+ return Array.from(detections[0].descriptor);
+}
+$('startCamera').onclick=startCamera;$('stopCamera').onclick=stopCamera;
+$('registerFace').onclick=async()=>{
+ try{
+  const name=$('studentName').value.trim(),id=$('studentId').value.trim(),klass=$('studentClass').value.trim();
+  if(!name||!id||!klass)throw Error('Isi nama, NIS, dan kelas terlebih dahulu.');
+  if(students.some(s=>s.id.toLowerCase()===id.toLowerCase()))throw Error('NIS sudah terdaftar.');
+  status('registerStatus','Sedang membaca wajah…');
+  const descriptor=await getFace();
+  students.push({key:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name,id,klass,descriptor});
+  save();refresh();$('studentName').value='';$('studentId').value='';$('studentClass').value='';
+  status('registerStatus','Berhasil! Data siswa dan template wajah tersimpan di browser ini.');
+ }catch(e){status('registerStatus',e.message)}
+};
+$('scanBtn').onclick=async()=>{
+ try{
+  status('result','Mengenali wajah…');
+  if(!students.length)throw Error('Belum ada siswa terdaftar. Daftarkan siswa terlebih dahulu.');
+  const descriptor=await getFace();
+  let best=null,bestDistance=Infinity;
+  for(const s of students){const distance=faceapi.euclideanDistance(descriptor,s.descriptor);if(distance<bestDistance){bestDistance=distance;best=s}}
+  if(!best||bestDistance>0.48)throw Error('Wajah belum cocok dengan data siswa. Coba ulangi dengan pencahayaan lebih baik.');
+  if(records.some(r=>r.studentId===best.id&&r.date===today()))throw Error(`${best.name} sudah tercatat hadir hari ini.`);
+  records.push({date:today(),time:timeNow(),name:best.name,studentId:best.id,klass:best.klass,status:'Hadir'});
+  save();refresh();status('result',`Berhasil: ${best.name} (${best.klass}) tercatat HADIR. Kecocokan: ${(100-bestDistance*100).toFixed(1)}%`);
+ }catch(e){status('result',e.message)}
+};
+window.deleteStudent=(key)=>{
+ const s=students.find(x=>x.key===key);if(!s)return;
+ if(confirm(`Hapus data ${s.name}? Catatan kehadiran sebelumnya tetap tersimpan.`)){students=students.filter(x=>x.key!==key);save();refresh()}
+};
+$('exportCsv').onclick=()=>{
+ const d=$('filterDate').value||today(),list=records.filter(r=>r.date===d);
+ const rows=[['Tanggal','Waktu','Nama','NIS','Kelas','Status'],...list.map(r=>[r.date,r.time,r.name,r.studentId,r.klass,r.status])];
+ const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`rekap-absensi-${d}.csv`;a.click();URL.revokeObjectURL(a.href);
+};
+$('clearAttendance').onclick=()=>{if(confirm('Hapus seluruh rekap kehadiran?')){records=[];save();refresh()}};
+$('saveSettings').onclick=()=>{settings={school:$('schoolName').value.trim(),className:$('className').value.trim()};save();alert('Pengaturan disimpan.')};
+$('backupBtn').onclick=()=>{const blob=new Blob([JSON.stringify({students,records,settings},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-hadirku.json';a.click();URL.revokeObjectURL(a.href)};
+$('restoreFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const data=JSON.parse(await f.text());if(!Array.isArray(data.students)||!Array.isArray(data.records))throw Error('Format backup tidak valid.');students=data.students;records=data.records;settings=data.settings||settings;save();refresh();alert('Backup berhasil dipulihkan.')}catch(err){alert('Gagal impor: '+err.message)}e.target.value='';
+};
+$('schoolName').value=settings.school||'';$('className').value=settings.className||'';
+refresh();loadModels();
+</script>
+</body>
+</html>
